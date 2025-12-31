@@ -1,0 +1,83 @@
+data:text/html;charset=utf-8,
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>V27 Web BT Remote</title>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f0f0f0; }
+        .container { text-align: center; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h1 { color: #333; }
+        button { padding: 15px 30px; font-size: 1.2em; margin: 10px; border: none; border-radius: 5px; cursor: pointer; transition: background-color 0.3s; }
+        #connectButton { background-color: #4CAF50; color: white; }
+        #connectButton:hover { background-color: #45a049; }
+        #kickButton { background-color: #f44336; color: white; display: none; }
+        #kickButton:hover { background-color: #e53935; }
+        #status { margin-top: 20px; font-weight: bold; color: #555; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>V27 Blobman Remote</h1>
+        <button id="connectButton">Bluetooth接続</button>
+        <button id="kickButton">KICK! (SONY)</button>
+        <p id="status">ステータス: 未接続</p>
+    </div>
+
+    <script>
+        // ESP32で設定したUUIDと一致させる
+        const serviceUUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+        const characteristicUUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+        const deviceName = 'V27_FUSION_BT'; // デバイス名
+
+        let device;
+        let server;
+        let service;
+        let characteristic;
+
+        document.getElementById('connectButton').addEventListener('click', connect);
+        document.getElementById('kickButton').addEventListener('click', sendKick);
+
+        function log(message) {
+            document.getElementById('status').textContent = 'ステータス: ' + message;
+        }
+
+        async function connect() {
+            log('デバイスを検索中...');
+            try {
+                device = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: deviceName }],
+                    optionalServices: [serviceUUID]
+                });
+                log(device.name + ' に接続中...');
+                
+                server = await device.gatt.connect();
+                log('サービスを取得中...');
+                
+                service = await server.getPrimaryService(serviceUUID);
+                log('キャラクタリスティックを取得中...');
+                
+                characteristic = await service.getCharacteristic(characteristicUUID);
+                log('接続完了！KICKボタンが使えます。');
+                
+                document.getElementById('connectButton').style.display = 'none';
+                document.getElementById('kickButton').style.display = 'inline-block';
+
+            } catch (error) {
+                log('接続エラー: ' + error);
+            }
+        }
+
+        async function sendKick() {
+            if (!characteristic) {
+                log('まだ接続されていません。');
+                return;
+            }
+            // ESP32が 'K' を受け取ると反応するように設定済み
+            const command = new TextEncoder().encode('K'); 
+            await characteristic.writeValue(command);
+            log('コマンド "K" を送信しました！');
+        }
+    </script>
+</body>
+</html>
